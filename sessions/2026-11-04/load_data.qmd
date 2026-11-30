@@ -7,13 +7,16 @@ format:
     html:
         toc: true
         number-sections: true
+    pdf:
+        toc: true
+        number-sections: true
 editor: source
 jupyter: python3
 execute:
   output: true
 ---
 
-## Purpose
+## Purpose {.unnumbered}
 
 Learn to load and wrangle data in Python. Using my own previously published dataset for familiarity (eye-tracking during reading data from Experiment 1 at [https://osf.io/6sra7](https://osf.io/6sra7/overview)). I also include some R code for comparison purposes. We also try out **method changing**, which is the Python version of the tidyverse/magrittr pipe (`|>`/`%>%`).
 
@@ -29,7 +32,7 @@ Overview:
 
 ## Environment set-up (uv)
 
-This project uses [uv](https://docs.astral.sh/uv/; set up Nov 2026) instead of conda + pip (pre-Nov setup).
+This project uses [uv](https://docs.astral.sh/uv/) (new set-up as of Nov. 2026) instead of conda + pip (pre-Nov setup).
 
 **What was done**
 
@@ -81,14 +84,38 @@ pacman::p_load(here, janitor, tidyverse)
 
 ### Load data
 
+If you have the CSV already saved (using the here package):
+
 ```{python}
 df_et = pd.read_csv(here("data") / "exp1_data_tidy.csv")
 ```
 
-Which does the same as R's:
+Which in R would be:
 ```{r}
 df_et <- read_csv(here("data", "exp1_data_tidy.csv"))
 ```
+
+Or download it directly from the OSF. Make sure the URL:
+
+- has *only* the file ID after `osf.io/` (remove the project ID and `files/`)
+- ends in `/download`, otherwise OSF sends back the web page instead of the file
+
+You can type `/download` into the URL yourself, or (as below) add it inside the `read_csv()` call with an f-string:
+
+- the `f` before the opening quote tells Python the string contains placeholders
+- anything in `{curly brackets}` is replaced by its value, so `f"{url}/download"` becomes `"https://osf.io/3zgqf/download"`
+
+```{python}
+url = "https://osf.io/3zgqf"
+df_et = pd.read_csv(f"{url}/download")
+
+# or just do it in one line; remove 'unnamed' column with row #s too
+df_et = pd.read_csv("https://osf.io/3zgqf/download", index_col=0)
+```
+
+Using the f-string is useful if you're looping over a list of file IDs (i.e., loading in a bunch of files).
+
+### Inspect dataset
 
 Print names
 
@@ -204,7 +231,7 @@ df_crit["px"].value_counts().sort_index()
 )
 ```
 
-# Save CSV
+## Save CSV
 
 - `index = F` so we don't get unnamed variable with row numbers
 - code chunk option `eval: false` so it doesn't re-save on render
@@ -215,7 +242,7 @@ df_crit["px"].value_counts().sort_index()
 df_crit.to_csv(here("data") / "exp1_data_crit.csv", index=False)
 ```
 
-# Session Info
+## Session Info
 
 ```{python}
 session_info()
