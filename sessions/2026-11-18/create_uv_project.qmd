@@ -1,0 +1,160 @@
+---
+title: "Switching a project from conda to uv"
+author: "Daniela Palleschi"
+date: last-modified
+format: html
+editor: source
+execute:
+  output: false
+---
+
+## Purpose
+
+How I moved a Python project (`zas_python_wg`) from a conda environment with a `requirements.txt` / `environment.yml` to [uv](https://docs.astral.sh/uv/). uv replaces conda, pip and venv for this project: it installs Python, manages the project environment (`.venv`), and records dependencies automatically.
+
+```{r}
+#| output: true
+#| echo: false
+tibble::tribble(
+  ~Job,                 ~R,                       ~conda,                                 ~`pip + venv`,                       ~uv,
+  "Create project env", "renv::init()",           "conda create -n env",                  "python -m venv .venv",              "uv init",
+  "Use the env",        "open .Rproj",            "conda activate env",                   "source .venv/bin/activate",         "automatic",
+  "Add a package",      'install.packages("x")',  "conda install x",                      "pip install x",                     "uv add x",
+  "Package record",     "renv.lock",              "environment.yml",                      "requirements.txt",                  "pyproject.toml + uv.lock",
+  "Recreate env",       "renv::restore()",        "conda env create -f environment.yml",  "pip install -r requirements.txt",   "uv sync"
+) |>
+  knitr::kable()
+```
+
+## Set-up
+
+### Install uv
+
+Use the official installer (Homebrew tried to compile llvm and rust from source, which takes hours):
+
+```{.bash filename="Terminal"}
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+Open a new terminal, then check:
+
+```{.bash filename="Terminal"}
+uv --version
+```
+
+### Deactivate conda
+
+Otherwise uv picks up conda's Python. Run until no env name shows in the prompt (I had two stacked):
+
+```{.bash filename="Terminal"}
+conda deactivate
+conda deactivate
+```
+
+## Convert the project
+
+All commands are run in the project folder.
+
+### 1. Initialise
+
+```{.bash filename="Terminal"}
+uv init
+```
+
+Creates `pyproject.toml`, `.python-version` and a sample `main.py` (can be deleted).
+
+### 2. Pin the Python version
+
+My `requirements.txt` had `ipython==9.11.0`, which needs Python 3.12+, so:
+
+```{.bash filename="Terminal"}
+uv python pin 3.12
+```
+
+And in `pyproject.toml`:
+
+```toml
+requires-python = ">=3.12"
+```
+
+uv downloads Python 3.12 itself if needed.
+
+### 3a. Import from `requirements.txt`
+
+```{.bash filename="Terminal"}
+uv add -r requirements.txt
+```
+
+### 3b. Or from `environment.yml`
+
+uv can't read `environment.yml` directly. Options:
+
+- Copy the package names from its `dependencies:` (and `pip:`) section into `uv add`
+- Or, with the conda env still active, export what pip sees, then deactivate and import:
+
+```{.bash filename="Terminal"}
+pip list --format=freeze > requirements-from-conda.txt
+conda deactivate
+uv add -r requirements-from-conda.txt
+```
+
+Conda-only packages (non-Python libraries) may not exist on PyPI; drop or replace those.
+
+### 4. Add new packages
+
+```{.bash filename="Terminal"}
+uv add pyprojroot pyjanitor pandas numpy plotnine great_tables jupyter ipykernel
+```
+
+Note: install name `pyjanitor`, import name `janitor`.
+
+### 5. Select the interpreter in Positron
+
+Interpreter picker (top right) → the **uv: zas_python_wg** entry (path ends in `.venv/bin/python`). Not the conda one.
+
+## Result
+
+| File / folder | What it is | Commit to git? |
+|---|---|---|
+| `pyproject.toml` | packages I asked for + Python version | yes |
+| `uv.lock` | exact versions of everything | yes |
+| `.python-version` | pinned Python | yes |
+| `.venv/` | installed packages | no (add to `.gitignore`) |
+
+## Day to day
+
+| Task | Command |
+|---|---|
+| Before working | `conda deactivate` |
+| Add a package | `uv add <name>` |
+| Remove a package | `uv remove <name>` |
+| Check installed | `uv pip list` |
+| Recreate env (other computer) | `uv sync` |
+| Export `requirements.txt` | `uv export --format requirements-txt > requirements.txt` |
+
+## R comparison
+
+| R | uv |
+|---|---|
+| renv | uv |
+| `renv/library/` | `.venv/` |
+| `renv.lock` | `uv.lock` |
+| `renv::snapshot()` | automatic on `uv add` |
+| `renv::restore()` | `uv sync` |
+| `.Rproj` | `pyproject.toml` |
+| `here::here()` | `pyprojroot.here()` |
+
+## Python set-up chunk for Quarto
+
+```{.python filename="Python"}
+from pyprojroot.here import here
+import janitor
+import pandas as pd
+import numpy as np
+from plotnine import *
+from great_tables import GT
+
+df = pd.read_csv(here("data") / "data.csv")
+```
+
+Gotcha: pyprojroot's `here()` takes one path only. `here("data", "data.csv")` returns the folder, not the file.
