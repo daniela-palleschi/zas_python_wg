@@ -1,0 +1,249 @@
+---
+title: "Loading a CSV"
+author: "Daniela Palleschi"
+date: 2026-11-04
+date-modified: last-modified
+format: 
+    html:
+        toc: true
+        number-sections: true
+    pdf:
+        toc: true
+        number-sections: true
+editor: source
+jupyter: python3
+execute:
+  output: true
+---
+
+## Purpose {.unnumbered}
+
+Learn to load and wrangle data in Python. Using my own previously published dataset for familiarity (eye-tracking during reading data from Experiment 1 at [https://osf.io/6sra7](https://osf.io/6sra7/overview)). I also include some R code for comparison purposes. We also try out **method changing**, which is the Python version of the tidyverse/magrittr pipe (`|>`/`%>%`).
+
+Overview:
+
+- input: `data/exp1_data_tidy.csv`
+- rename/label/categorise variables
+- remove redundant variables
+- remove missing values
+- remove filler items
+- produce tables, summaries
+- output: `data/df_et_crit.csv`
+
+## Environment set-up (uv)
+
+This project uses [uv](https://docs.astral.sh/uv/) (new set-up as of Nov. 2026) instead of conda + pip (pre-Nov setup). If you've just cloned the GitHub repo, make sure you go through the steps in `SETUP.md` in the project root.
+
+**What was done**
+
+This was all done in the Terminal:
+
+1. Installed uv: `curl -LsSf https://astral.sh/uv/install.sh | sh`
+2. Deactivated conda (two envs were stacked: `zas_python_wg` and `mne-1.6.1_0`), so uv wouldn't pick up conda's Python 3.11:
+   `conda deactivate` (run twice)
+3. Initialised the project: `uv init` (creates `pyproject.toml`)
+4. Pinned Python 3.12 (needed for `ipython==9.11.0`):
+   - `uv python pin 3.12`
+   - set `requires-python = ">=3.12"` in `pyproject.toml`
+5. Imported old packages: `uv add -r requirements.txt`
+6. Added new ones: `uv add pyprojroot pyjanitor pandas numpy plotnine great_tables jupyter`
+
+**Result**
+
+- Packages live in `.venv`; select it as the interpreter in Positron (or the `uv` interpreter)
+- Dependencies tracked in `pyproject.toml` and `uv.lock`
+- Conda env no longer needed for this project
+
+**Day to day**
+
+| Task | Command |
+|---|---|
+| Before working | `conda deactivate` (until no env shows in the prompt) |
+| Add a package | `uv add <name>` |
+| Remove a package | `uv remove <name>` |
+| Recreate the env | `uv sync` |
+| Export `requirements.txt` | `uv export --format requirements-txt > requirements.txt` |
+
+## Set-up
+
+```{python}
+import os
+from pathlib import Path
+from pyprojroot.here import here   # like R's here
+import janitor                     # pyjanitor: adds df.clean_names()
+import pandas as pd                # data wrangling (dplyr/tidyr/readr)
+import numpy as np
+from plotnine import *             # ggplot2 syntax
+from great_tables import GT        # tables (kable/kableExtra)
+from session_info2 import session_info # to include session info at end of script
+```
+
+```{r}
+pacman::p_load(here, janitor, tidyverse)
+```
+
+### Load data
+
+If you have the CSV already saved (using the here package):
+
+```{python}
+df_et = pd.read_csv(here("data") / "exp1_data_tidy.csv")
+```
+
+Which in R would be:
+```{r}
+df_et <- read_csv(here("data", "exp1_data_tidy.csv"))
+```
+
+Or download it directly from the OSF. Make sure the URL:
+
+- has *only* the file ID after `osf.io/` (remove the project ID and `files/`)
+- ends in `/download`, otherwise OSF sends back the web page instead of the file
+
+You can type `/download` into the URL yourself, or (as below) add it inside the `read_csv()` call with an f-string:
+
+- the `f` before the opening quote tells Python the string contains placeholders
+- anything in `{curly brackets}` is replaced by its value, so `f"{url}/download"` becomes `"https://osf.io/3zgqf/download"`
+
+```{python}
+url = "https://osf.io/3zgqf"
+df_et = pd.read_csv(f"{url}/download")
+
+# or just do it in one line; remove 'unnamed' column with row #s too
+df_et = pd.read_csv("https://osf.io/3zgqf/download", index_col=0)
+```
+
+Using the f-string is useful if you're looping over a list of file IDs (i.e., loading in a bunch of files).
+
+### Inspect dataset
+
+Print names
+
+```{r}
+names(df_et)
+```
+
+Some different python options:
+
+```{python}
+df_et.columns          # Index object
+list(df_et)    # plain list, easier to read
+df_et.dtypes    # names plus types
+df_et.info()    # names, types, non-null counts (like glimpse-ish)
+```
+
+## Data wrangling
+
+Remove variables we don't need.
+
+```{python}
+# ignore columns that might not exist
+df_et = df_et.drop(columns=["session_name", "trial_recycled", "x_trial_index_1"], errors="ignore")
+```
+
+Check they were removed
+
+```{python}
+list(df_et) 
+```
+
+### Convert variables
+
+Some are read in as numerical (e.g., item) but are really factors.
+
+```{python}
+cols = ["px",  "item", "region_num", "accuracy","trial_index", "list", "unique_id"]
+df_et[cols] = df_et[cols].astype("category")
+```
+
+### Subset critical items (with method chaining)
+
+- subset for critical items
+
+- using method chaining (i.e., the pipe equivalent): each `.method()` is performed on the result of the previous step
+- the parentheses are needed if you want the chain to span several lines
+
+```{python}
+df_crit = (
+    df_et
+    .query("type == 'critical'")
+)
+```
+
+- without parentheses, the chain must be on one line
+- e.g., this gives the same result:
+
+```{python}
+df_crit = df_et.query("type == 'critical'")
+```
+
+- below we will see a longer chain with more methods
+
+Check we only have critical
+
+```{python}
+df_crit["type"].unique()
+```
+
+## Data summaries
+
+- column names and their types
+
+```{python}
+df_crit.dtypes
+```
+
+- number of participants
+
+```{python}
+df_crit["px"].nunique()
+```
+
+- number of observations/participant
+
+```{python}
+df_crit["px"].value_counts().sort_index()
+```
+
+- number of items/condition
+```{python}
+(
+    df_crit
+    .drop_duplicates(["px", "item"])
+    .pipe(lambda d: pd.crosstab(
+        d["lifetime"], d["tense"],
+        margins=True, margins_name="Total"
+    ))
+)
+```
+
+- number of conditions per participants
+
+```{python}
+(
+    df_crit
+    .query("type == 'critical'")
+    .drop_duplicates(["px", "item"])
+    .pipe(lambda d: pd.crosstab(
+        d["px"], [d["lifetime"], d["tense"]],
+        margins=True, margins_name="Total"
+    ))
+)
+```
+
+## Save CSV
+
+- `index = F` so we don't get unnamed variable with row numbers
+- code chunk option `eval: false` so it doesn't re-save on render
+
+```{python}
+#| eval: false
+#| echo: fenced
+df_crit.to_csv(here("data") / "exp1_data_crit.csv", index=False)
+```
+
+## Session Info
+
+```{python}
+session_info()
+```

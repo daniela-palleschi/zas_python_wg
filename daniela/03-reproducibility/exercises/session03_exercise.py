@@ -1,6 +1,6 @@
 # =============================================================
 # Session 3 exercise: reproducibility and project workflow
-# ZAS Pythonistas working group
+# ZAS Python working group
 # =============================================================
 # Work through each part in order. Read the instructions in the
 # comments, then write your code below each TODO.

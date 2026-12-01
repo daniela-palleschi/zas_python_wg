@@ -8,16 +8,20 @@
 **/*.quarto_ipynb
 _book/
 
+data/exp1_data_crit.csv
+
 # Quarto
 /.quarto/
 *_files/
-_freeze/         # only if you don't want to commit frozen outputs
+# only if you don't want to commit frozen outputs:
+_freeze/
 
 # R
 .Rhistory
 .RData
 .Rproj.user/
-*.Rproj          # optional -- keep if you want to share project settings
+# optional: remove if you want to share project settings:
+*.Rproj
 
 # Python
 .venv/
@@ -38,6 +42,7 @@ environment-minimal.yml
 *.fls
 *.fdb_latexmk
 *.synctex.gz
+*.html
 
 # macOS
 .DS_Store
