@@ -32,7 +32,7 @@ Overview:
 
 ## Environment set-up (uv)
 
-This project uses [uv](https://docs.astral.sh/uv/) (new set-up as of Nov. 2026) instead of conda + pip (pre-Nov setup).
+This project uses [uv](https://docs.astral.sh/uv/) (new set-up as of Nov. 2026) instead of conda + pip (pre-Nov setup). If you've just cloned the GitHub repo, make sure you go through the steps in `SETUP.md` in the project root.
 
 **What was done**
 
