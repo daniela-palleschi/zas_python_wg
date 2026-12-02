@@ -106,6 +106,7 @@ You can type `/download` into the URL yourself, or (as below) add it inside the 
 - anything in `{curly brackets}` is replaced by its value, so `f"{url}/download"` becomes `"https://osf.io/3zgqf/download"`
 
 ```{python}
+#| error: true
 url = "https://osf.io/3zgqf"
 df_et = pd.read_csv(f"{url}/download")
 
